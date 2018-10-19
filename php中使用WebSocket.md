@@ -6,8 +6,13 @@
 
 ## 1 socket协议的简介  
 WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.  
-WebSocket可以进行持久化连接, 即client只需进行一次握手, 成功后即可持续进行数据通信, 实现client和socket之间全双工通信, 
-即server端由数据更新时可以主动推送给client端.  
+举个简单的例子，http1.0的生命周期是以request作为界定的，也就是一个request，一个response，对于http来说，  
+本次client与server的会话到此结束；  
+而在http1.1中，稍微有所改进，即添加了keep-alive，也就是在一个http连接中可以进行多个request请求和多个response接受操作。  
+然而在实时通信中，并没有多大的作用，http只能由client发起请求，server才能返回信息，即server不能主动向client推送信息，  
+无法满足实时通信的要求。
+而WebSocket可以进行持久化连接，即client只需进行一次握手，成功后即可持续进行数据通信，  
+值得关注的是WebSocket实现client与server之间全双工通信，即server端有数据更新时可以主动推送给client端。   
 
 ## 2 client与server之间的socket连接原理
 1. 下面是一个掩饰client和server之间建立WebSocket连接时握手部分  
@@ -15,20 +20,24 @@ WebSocket可以进行持久化连接, 即client只需进行一次握手, 成功�
 
 2. client与server建立socket时握手的会话内容, 即request与response  
 - a. client建立WebSocket时向服务器端请求的信息  
-GET /chat HTTP/1.1  
-Host: server.example.com  
-Upgrade: websocket //告诉服务器现在发送的是WebSocket协议  
-Connection: Upgrade   
-Sec-WebSocket-Key: x3JJHMbDL1EzLkh9GBhXDw== //是一个Base64 encode的值，这个是浏览器随机生成的，用于验证服务器端返回数据是否是WebSocket助理   
-Sec-WebSocket-Protocol: chat, superchat  　　
-Sec-WebSocket-Version: 13  　　
-Origin: http://example.com  　　
+```
+　　GET /chat HTTP/1.1
+　　Host: server.example.com
+　　Upgrade: websocket //告诉服务器现在发送的是WebSocket协议
+　　Connection: Upgrade
+　　Sec-WebSocket-Key: x3JJHMbDL1EzLkh9GBhXDw== //是一个Base64 encode的值，这个是浏览器随机生成的，用于验证服务器端返回数据是否是WebSocket助理
+　　Sec-WebSocket-Protocol: chat, superchat
+　　Sec-WebSocket-Version: 13
+　　Origin: http://example.com
+```
 - b. 服务器获取到client请求的信息后, 根据WebSocket协议对数据进行处理并返回, 其中要对Sec-WebSocket-Key进行加密等操作  
-HTTP/1.1 101 Switching Protocols   
-Upgrade: websocket //依然是固定的，告诉客户端即将升级的是Websocket协议，而不是mozillasocket，lurnarsocket或者shitsocket   
-connection: Upgrade   
-Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk= //这个则是经过服务器确认，并且加密过后的 Sec-WebSocket-Key,也就是client要求建立WebSocket验证的凭证   
-Sec-WebSocket-Protocol: chat   
+```
+　　HTTP/1.1 101 Switching Protocols
+　　Upgrade: websocket //依然是固定的，告诉客户端即将升级的是Websocket协议，而不是mozillasocket，lurnarsocket或者shitsocket
+　　Connection: Upgrade
+　　Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk= //这个则是经过服务器确认，并且加密过后的 Sec-WebSocket-Key,也就是client要求建立WebSocket验证的凭证
+　　Sec-WebSocket-Protocol: chat
+```
 
 3. socket建立连接原理图
 ![](https://images2015.cnblogs.com/blog/880164/201609/880164-20160922110011434-111497318.jpg)
