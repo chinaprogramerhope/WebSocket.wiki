@@ -44,7 +44,7 @@ WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.
 
 ## 3 php中建立socket的过程详解
 1. 在php中, client与server之间建立socket通信, 首先在php中创建socket并监听
-```
+``` php
     /**
      * 创建socket
      * @param $address
@@ -60,7 +60,7 @@ WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.
     }
 ``` 
 2. 设计一个循环挂起WebSocket通道, 进行数据的接收, 处理和发送
-```
+``` php
     /**
      * 对创建的socket进行循环监听, 处理数据
      */
@@ -143,7 +143,7 @@ WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.
     }
 ```
 3. 以上服务端完成的WebSocket的前期工作后, 就等着client连接进行, client创建WebSocket很简单, 代码如下
-```
+``` javascript
     var ws = new WebSocket("ws://ip:端口");
 
     // 握手监听函数
@@ -173,7 +173,7 @@ WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.
 
 ## 4 聊天室实例代码
 1. php部分
-```
+``` php
 <?php
 error_reporting(E_ALL ^ E_NOTICE);
 ob_implicit_flush();
@@ -506,7 +506,7 @@ class Sock{
 ?>
 ```
 2. client部分
-```
+``` javascript
 <!doctype html>
 <html>
 <head>
