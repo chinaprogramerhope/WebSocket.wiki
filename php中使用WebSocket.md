@@ -5,8 +5,8 @@
 4. 用一个聊天室作为实例讲解在php中如何使用socket  
 
 ## 1 socket协议的简介  
-WebSocket是一个持久花的协议, 这是相对于http非持久话来说的.  
-WebSocket可以进行持久话连接, 即client只需进行一次握手, 成功后即可持续进行数据通信, 实现client和socket之间全双工通信, 
+WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.  
+WebSocket可以进行持久化连接, 即client只需进行一次握手, 成功后即可持续进行数据通信, 实现client和socket之间全双工通信, 
 即server端由数据更新时可以主动推送给client端.  
 
 ## 2 client与server之间的socket连接原理
