@@ -1,8 +1,9 @@
 本文思路如下:  
 1. socket协议的简介  
 2. 介绍client与server之间的连接原理  
-3. php中建立socket的过程详解  
-4. 用一个聊天室作为实例讲解在php中如何使用socket  
+3. 服务端设计, php中建立socket的过程详解  
+4. 客户端设计
+5. 用一个聊天室作为实例讲解在php中如何使用socket  
 
 ## 1 socket协议的简介  
 WebSocket 不是一门技术，而是一种全新的协议。它应用 TCP 的 Socket（套接字），为网络应用定义了一个新的重要的能力：   
@@ -38,7 +39,7 @@ WebSocket 不是一门技术，而是一种全新的协议。它应用 TCP 的 S
 　　Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk= //这个则是经过服务器确认，并且加密过后的 Sec-WebSocket-Key,也就是client要求建立WebSocket验证的凭证
 　　Sec-WebSocket-Protocol: chat
 ```
--c. 数据传输
+- c. 数据传输
 websocket 有自己规定的数据传输格式，称为 帧（Frame），下图是一个数据帧的结构，其中单位为bit：  
 ```
   0                   1                   2                   3
@@ -212,7 +213,7 @@ $msg = [
 添加逻辑, 在握手成功后, 向客户端发送握手已成功的消息; 客户端先将用户名存入一个全局变量, 接收到服务器的握手成功  
 的提醒消息后再发送用户名, 于是成功在第一时间更新用户名.  
 
-## 4 聊天室实例代码
+## 5 聊天室实例代码
 1. php部分
 ``` php
 <?php
