@@ -5,14 +5,14 @@
 4. 用一个聊天室作为实例讲解在php中如何使用socket  
 
 ## 1 socket协议的简介  
-WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.  
-举个简单的例子，http1.0的生命周期是以request作为界定的，也就是一个request，一个response，  
-对于http来说, 本次client与server的会话到此结束；  
-而在http1.1中，稍微有所改进，即添加了keep-alive，也就是在一个http连接中可以进行多个request请求和多个response接受操作。  
-然而在实时通信中，并没有多大的作用，http只能由client发起请求，server才能返回信息，即server不能主动向client推送信息，  
-无法满足实时通信的要求。   
-而WebSocket可以进行持久化连接，即client只需进行一次握手，成功后即可持续进行数据通信，  
-值得关注的是WebSocket实现client与server之间全双工通信，即server端有数据更新时可以主动推送给client端。   
+WebSocket 不是一门技术，而是一种全新的协议。它应用 TCP 的 Socket（套接字），为网络应用定义了一个新的重要的能力：   
+客户端和服务器端的双全工传输和双向通信。是继 Java applets、 XMLHttpRequest、 Adobe Flash,、ActiveXObject、  
+各类 Comet 技术之后，服务器推送客户端消息的新趋势。  
+
+与http的关系  
+在网络分层上，websocket 与 http 协议都是应用层的协议，它们都是基于 tcp 传输层的，但是 websocket 在建立连接时，  
+是借用 http 的 101 switch protocol 来达到协议转换（Upgrade）的，从 HTTP 协议切换成 WebSocket 通信协议,这个动作协议中称“握手”；  
+握手成功后，websocket 就使用自己的协议规定的方式进行通讯，跟 http 就没有关系了。     
 
 ## 2 client与server之间的socket连接原理
 1. 下面是一个掩饰client和server之间建立WebSocket连接时握手部分  
@@ -38,138 +38,179 @@ WebSocket是一个持久化的协议, 这是相对于http非持久化来说的.
 　　Sec-WebSocket-Accept: HSmrc0sMlYUkAGmm5OPpG2HaGWk= //这个则是经过服务器确认，并且加密过后的 Sec-WebSocket-Key,也就是client要求建立WebSocket验证的凭证
 　　Sec-WebSocket-Protocol: chat
 ```
+-c. 数据传输
+websocket 有自己规定的数据传输格式，称为 帧（Frame），下图是一个数据帧的结构，其中单位为bit：  
+```
+  0                   1                   2                   3
+  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+ +-+-+-+-+-------+-+-------------+-------------------------------+
+ |F|R|R|R| opcode|M| Payload len |    Extended payload length    |
+ |I|S|S|S|  (4)  |A|     (7)     |             (16/64)           |
+ |N|V|V|V|       |S|             |   (if payload len==126/127)   |
+ | |1|2|3|       |K|             |                               |
+ +-+-+-+-+-------+-+-------------+ - - - - - - - - - - - - - - - +
+ |     Extended payload length continued, if payload len == 127  |
+ + - - - - - - - - - - - - - - - +-------------------------------+
+ |                               |Masking-key, if MASK set to 1  |
+ +-------------------------------+-------------------------------+
+ | Masking-key (continued)       |          Payload Data         |
+ +-------------------------------- - - - - - - - - - - - - - - - +
+ :                     Payload Data continued ...                :
+ + - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - +
+ |                     Payload Data continued ...                |
+ +---------------------------------------------------------------+
+```
 
 3. socket建立连接原理图
 ![](https://images2015.cnblogs.com/blog/880164/201609/880164-20160922110011434-111497318.jpg)
 
 ## 3 php中建立socket的过程详解
-1. 在php中, client与server之间建立socket通信, 首先在php中创建socket并监听
+0. php实现websocket的话, 主要是应用php的socket函数库:  
+php的socket函数库跟c语言的socket函数非常类似, 以前翻过一遍apue, 所以觉得还好理解.  
+在php手册中看一遍socket函数, 会对php的socket编程有一定的认识.  
+
+文件描述符  
+忽然提及'文件描述符', 大家可能会有些奇怪.  
+但作为服务器, 是必须要对已经连接的socket进行存储和识别的. 每一个socket代表一个用户, 如何关联和查询用户信息  
+与socket的对应就是一个问题了, 这里便应用了关于文件描述符的一点小技巧/   
+我们直到linux是'万物皆文件'的, c语言的socket的实现便是一个个的'文件描述符', 这个文件描述符一般是打开文件的  
+顺序递增的int数值, 从0一直递增(当然系统是有限制的).  每一个socket都对应一个文件, 读写socket都是操作对应的文件,  
+所以也能像文件系统一样应有read和write函数.  
+tips: linux中, 标准输入对应的是文件描述符0; 标准输出对应的是文件描述符是1; 标准错误对应的文件描述符是2;  
+所以我们可以时与哦嗯0, 1, 2对输入输出重定向.  
+那么类似c socket的php scoket自然也继承了这一点, 它创建的socket也是类型为int, 值为4, 5之类的资源类型.  
+我们可以使用(int)或intval()函数把socket转换为一个唯一的id, 从而可以实现用一个'类索引数组'来存储socket资源和对应的用户信息;  
+结果类似:  
 ``` php
-    /**
-     * 创建socket
-     * @param $address
-     * @param $port
-     * @return resource
-     */
-    public function createSocket($address, $port) {
-        $server = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
-        socket_set_option($server, SOL_SOCKET, SO_REUSEADDR, 1); // 1表示接受所有的数据包
-        socket_bind($server, $address, $port);
-        socket_listen($server);
-        return $server;
-    }
+$connected_sockets = array(
+    (int)$socket => array(
+        'resource' => $socket,
+        'name' => $name,
+        'ip' => $ip,
+        'port' => $port,
+        ...
+    )
+)
+```
+1. 创建服务器socket. 在php中, client与server之间建立socket通信, 首先在php中创建socket并监听.    
+下面是一段创建服务器 socket 的代码：
+``` php
+// 创建一个tcp socket, 此函数的可选值在官方文档中写的十分详细
+$this->master = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+// 设置ip和端口重用, 在重启服务器后能重新使用此端口
+socket_set_option($this->master, SOL_SOCKET, SO_REUSEADDR, 1);
+// 将ip和端口绑定在服务器socket上
+socket_bind($this->master, $host, $port);
+// listen函数使主动连接套接接口变为被动连接套接口, 使得此socket能被其他socket访问, 从而实现服务器功能.  
+// 后面的参数则是自定义的待处理socket最大书目, 并发高的情况下, 这个值可以设置大一点, 虽然它也受系统环境的约束.
+socket_listen($this->master, self::LISTEN_SOCKET_NUM);
 ``` 
-2. 设计一个循环挂起WebSocket通道, 进行数据的接收, 处理和发送
+这样, 我们就得到一个服务器socket, 当有客户端连接到此socket上时, 他将改变状态为可读, 那就看接下来服务器的处理逻辑了.  
+
+2. 服务器逻辑. 设计一个循环挂起WebSocket通道, 进行数据的接收, 处理和发送
+这里着重讲一下socket_select($read, $write, $except, $tv_sec[, $tv_usec])  
+select函数使用传统的select模型, 可读, 写, 异常的socket会被分别放入$socket, $write, $except数组中,   
+然后返回状态改变的socket的数目, 如果发生了错误, 函数将会返回false.  
+
+需要注意的是最后两个时间参数, 它们只有单位不同, 可以搭配使用, 用来表示socket_select阻塞的时长, 为0时此函数立即返回,  
+可以用于轮询机制. 为null时, 函数会一直阻塞下去, 这里我们置$tv_sec参数为null, 让它一直阻塞, 直到有可操作的socket返回.  
+
+下面是服务器的主要逻辑:   
 ``` php
-    /**
-     * 对创建的socket进行循环监听, 处理数据
-     */
-    public function run() {
-        // 死循环, 直到socket断开
-        while (true) {
-            $changes = $this->sockets;
-            $write = null;
-            $except = null;
+while (true) {
+    try {
+        $write = $except = null;
+        $sockets = array_column($this->sockets, 'resource');
+        $read_num = socket_select($sockets, $write, $except, null);
 
-            /*
-             * 这个函数时同时接收多个连接的关键, 我的理解它是为了阻塞程序继续往下执行.
-             * socket_select ($sockets, $write = NULL, $except = NULL, NULL);
-             *
-             * $socket可以理解为一个数组, 这个数组中存放的时文件描述符. 当它有变化(就是由新消息到或者有客户端连接/断开)时,
-             * socket_select函数才会返回, 继续往下执行.
-             *
-             * $write是监听是否有客户端写数据, 传入null是不关心是否由写变化.
-             * $except是$sockets里面要被排除的元素, 传入null是"监听"全部.
-             *
-             * 最后一个参数是超时时间, 如果为0则立即结束;
-             * 如果n>1则最多在n秒后结束, 如遇某一个连接有新动态, 则提前返回;
-             * 如果为null: 如遇某一个连接有新动态, 则返回.
-             */
-            socket_select($changes, $write, $except, null);
-            foreach ($changes as $sock) {
-                // 如果有新的client连接进来
-                if ($sock == $this->master) {
+        foreach ($sockets as $socket) {
+            // 如果可读的是服务器socket， 则处理连接逻辑
+            if ($socket == $this->master) {
+                // socket_accept()接收客户端连接, 并返回一个客户端socket, 错误时返回false
+                $client = socket_accept($this->master);
+                self::connect($client);
+                continue;
+            } else { // 如果可读的是其他已连接socket， 则读取其数据， 并处理应答逻辑
+                // socket_recv()从socket中接收长度为len的字节的数据, 并保存在$buffer中
+                $bytes = @socket_recv($socket, $buffer, 2048, 0);
 
-                    // 接收一个socket连接
-                    $client = socket_accept($this->master);
-
-                    // 给新连接进来的socket一个唯一的id
-                    $key = uniqid();
-                    $this->sockets[] = $client; // 将新连接进来的socket存进连接池
-                    $this->users[$key] = [
-                        'socket' => $client, // 记录新连接进来client的socket信息
-                        'shou' => false // 标示该socket资源没有完成握手
-                    ];
-                } else { // client断开socket连接, 或者client发送信息
-                    $len = 0;
-                    $buffer = '';
-                    // 读取该socket的信息, 注意: 第二个参数是引用传参即接收数据, 第三个参数是接收数据的长度
-                    do {
-                        $l = socket_recv($sock, $buf, 1000, 0);
-                        $len += $l;
-                        $buffer .= $buf;
-                    } while ($l == 1000);
-
-                    // 根据socket在user池里面查找相应的$k, 即健id
-                    $k = $this->search($sock);
-
-                    // 如果socket在user池里面查找相应的$k, 即健id
-                    $k = $this->search($sock);
-
-                    // 如果接收的信息长度小于7, 则该client的socket为断开连接
-                    if ($len < 7) {
-                        // 给该client的socket进行断开操作, 并在$this->sockets和$this->users里面进行删除
-                        $this->send2($k);
+                // 当客户端忽然中断时，服务器会接收到一个 8 字节长度的消息
+                //（由于其数据帧机制，8字节的消息我们认为它是客户端异常中断消息），服务器处理下线逻辑，并将其封装为消息广播出去
+                if ($bytes < 9) {
+                    $recv_msg = $this->disconnect($socket);
+                } else {
+                    // 如果此客户端还未握手，执行握手逻辑
+                    if (!$this->sockets[(int)$socket]['handshake']) {
+                        self::handShake($socket, $buffer);
                         continue;
-                    }
-
-                    // 判断该socket是否已经握手
-                    if (!$this->users[$k]['shou']) {
-                        // 如果没有握手, 则进行握手处理
-                        $this->woshou($k, $buffer);
                     } else {
-                        // 走到这里就是该client发送信息了, 对接收到的信息进行uncode处理
-                        $buffer = $this->uncode($buffer, $k);
-                        if ($buffer == false) {
-                            continue;
-                        }
-
-                        // 如果不为空, 则进行消息推送操作
-                        $this->send($k, $buffer);
+                        $recv_msg = self::parse($buffer);
                     }
                 }
+
+                // 广播消息
+                $this->broadcast($msg);
             }
+        }
+    } catch (Exception $e) {
+        
+    }
+}
+```
+这里只是服务器处理消息的基础代码, 日志记录和异常处理都略过了, 而且还有些数据帧解析和封装的方法, 具体在下面的聊天室代码中.  
+此外, 为了便于服务端与客户端的交互, 我自己定义了json类型的消息格式, 形似:  
+``` php
+$msg = [
+    'type' => $msg_type, // 有普通消息，上下线消息，服务器消息
+    'from' => $msg_resource, // 消息来源
+    'content' => $msg_content, // 消息内容
+    'user_list' => $uname_list, // 便于同步当前在线人数与姓名
+    ];
+```
+3. 客户端. 以上服务端完成的WebSocket的前期工作后, 就等着client连接进行, client创建WebSocket很简单, 代码如下
+1. 
+``` javascript
+    // 创建一个websocket连接
+    var ws = new WebSocket("ws://127.0.0.1:8080");
+
+    // websocket创建成功事件
+    ws.onopen = function() {
+    };
+
+    // websocket接收到消息事件
+    ws.onmessage = function (e) {
+      var msg = JSON.parse(e.data);
+    };
+
+    // websocket错误事件
+    ws.onerror = function () {
+    };
+```
+发送消息也很简单, 直接调用ws.send(msg)方法就行了.  
+
+2. 页面功能  
+页面部分主要是让用户用起来方便, 这里给消息框textarea添加了一个键盘监控事件, 当用户按下回车键时直接发送消息:  
+``` javascript
+    function confirm(event) {
+        var key_num = event.keyCode;
+        if (13 == key_num) {
+            send();
+        } else {
+            return false;
         }
     }
 ```
-3. 以上服务端完成的WebSocket的前期工作后, 就等着client连接进行, client创建WebSocket很简单, 代码如下
-``` javascript
-    var ws = new WebSocket("ws://ip:端口");
+还有用户打开客户端时生成一个默认唯一用户名;  
+然后是一些对数据的解析构造, 对客户端页面的更新, 详细看下面的聊天室客户端代码.   
 
-    // 握手监听函数
-    ws.onopen = function() {
-        // 状态为1证明握手成功, 然后把client自定义的名字发送过去
-        if (so.readyState == 1) {
-            // 握手成功后对服务器发送信息
-            so.send('type=add&ming='+n);
-        }
-    };
-
-    // 错误返回信息函数
-    ws.onerror = function() {
-        console.log("error");
-    };
-
-    // 监听服务器端推送的消息
-    ws.onmessage = function() {
-        console.log(msg);
-    };
-
-    // 断开WebSocket连接
-    ws.onclose = function() {
-        ws = false;
-    };
-```
+3. 用户名异步处理
+这里不得不提以下用户登陆时确定用户名时的一个小问题, 我原来是想在客户端创建一个连接后直接发送用户名到服务器,  
+可是控制台报出了"websocket仍在连接中或以关闭"的错误信息.  
+`Uncaught DOMException: Failed to execute 'send' on 'WebSocket': Still in CONNECTING state.`  
+考虑到连接可能还没处理好, 我就实现了sleep方法等了一秒再发送用户名, 可是错误仍然存在.  
+后来想到js的单线程阻塞机制, 才明白使用sleep一直阻塞也是没有用个的, 利用好js的事件机制才是王道: 于是在服务器端  
+添加逻辑, 在握手成功后, 向客户端发送握手已成功的消息; 客户端先将用户名存入一个全局变量, 接收到服务器的握手成功  
+的提醒消息后再发送用户名, 于是成功在第一时间更新用户名.  
 
 ## 4 聊天室实例代码
 1. php部分
