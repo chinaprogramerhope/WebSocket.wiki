@@ -61,11 +61,11 @@ websocket 有自己规定的数据传输格式，称为 帧（Frame），下图�
  +---------------------------------------------------------------+
 ```
 
-3. socket建立连接原理图
+## 3 php中建立socket的过程详解
+1. socket建立连接原理图
 ![](https://images2015.cnblogs.com/blog/880164/201609/880164-20160922110011434-111497318.jpg)
 
-## 3 php中建立socket的过程详解
-0. php实现websocket的话, 主要是应用php的socket函数库:  
+2. php实现websocket的话, 主要是应用php的socket函数库:  
 php的socket函数库跟c语言的socket函数非常类似, 以前翻过一遍apue, 所以觉得还好理解.  
 在php手册中看一遍socket函数, 会对php的socket编程有一定的认识.  
 
@@ -92,7 +92,7 @@ $connected_sockets = array(
     )
 )
 ```
-1. 创建服务器socket. 在php中, client与server之间建立socket通信, 首先在php中创建socket并监听.    
+3. 创建服务器socket. 在php中, client与server之间建立socket通信, 首先在php中创建socket并监听.    
 下面是一段创建服务器 socket 的代码：
 ``` php
 // 创建一个tcp socket, 此函数的可选值在官方文档中写的十分详细
@@ -107,7 +107,7 @@ socket_listen($this->master, self::LISTEN_SOCKET_NUM);
 ``` 
 这样, 我们就得到一个服务器socket, 当有客户端连接到此socket上时, 他将改变状态为可读, 那就看接下来服务器的处理逻辑了.  
 
-2. 服务器逻辑. 设计一个循环挂起WebSocket通道, 进行数据的接收, 处理和发送
+4. 服务器逻辑. 设计一个循环挂起WebSocket通道, 进行数据的接收, 处理和发送
 这里着重讲一下socket_select($read, $write, $except, $tv_sec[, $tv_usec])  
 select函数使用传统的select模型, 可读, 写, 异常的socket会被分别放入$socket, $write, $except数组中,   
 然后返回状态改变的socket的数目, 如果发生了错误, 函数将会返回false.  
@@ -167,7 +167,7 @@ $msg = [
     'user_list' => $uname_list, // 便于同步当前在线人数与姓名
     ];
 ```
-3. 客户端. 以上服务端完成的WebSocket的前期工作后, 就等着client连接进行, client创建WebSocket很简单, 代码如下
+### 4. 客户端. 以上服务端完成的WebSocket的前期工作后, 就等着client连接进行, client创建WebSocket很简单, 代码如下
 1. 
 ``` javascript
     // 创建一个websocket连接
@@ -731,4 +731,4 @@ $ws = new clsWebSocket('127.0.0.1', 8080);
 </script>
 ```
 
-参考连接: https://www.cnblogs.com/jiangzuo/p/5896301.html
+参考连接: http://www.cnblogs.com/zhenbianshu/p/6111257.html
